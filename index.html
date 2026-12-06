@@ -24,14 +24,14 @@
             
             // Fast accent setup
             const lightThemes = {
-                'blue':    { pc: '#5B92E5', ph: '#4A7BCF', pl: '#E8F1FF', bg: '#F2F6FF', w: '#F9FBFF', text: '#FFFFFF' },
-                'green':   { pc: '#66BB6A', ph: '#57A65B', pl: '#E8F5E9', bg: '#F1F8F1', w: '#F8FBF8', text: '#FFFFFF' },
-                'red':     { pc: '#EF5350', ph: '#D32F2F', pl: '#FFEBEE', bg: '#FFF1F1', w: '#FFFBFA', text: '#FFFFFF' }
+                'blue':    { pc: '#1E88E5', ph: '#42A5F5', pl: '#E3F2FD', bg: '#F0F4FA', w: '#F8FAFF', text: '#FFFFFF' },
+                'green':   { pc: '#2E7D32', ph: '#43A047', pl: '#E8F5E9', bg: '#F1F8F2', w: '#F8FCF8', text: '#FFFFFF' },
+                'red':     { pc: '#C62828', ph: '#E53935', pl: '#FFEBEE', bg: '#FFF5F5', w: '#FFFAFA', text: '#FFFFFF' }
             };
             const darkThemes = {
-                'blue':    { pc: '#9ECAFF', ph: '#82B1E6', pl: '#1E2A3A', bg: '#0D141F', w: '#151D29', text: '#003258' },
-                'green':   { pc: '#A5D6A7', ph: '#81C784', pl: '#1E2D1F', bg: '#0D180E', w: '#142015', text: '#1B3320' },
-                'red':     { pc: '#EF9A9A', ph: '#E57373', pl: '#3D1F1F', bg: '#1A0F0F', w: '#241515', text: '#4A0E0E' }
+                'blue':    { pc: '#90CAF9', ph: '#64B5F6', pl: '#1A237E', bg: '#0D1421', w: '#1A2332', text: '#003258' },
+                'green':   { pc: '#A5D6A7', ph: '#81C784', pl: '#1B3A1F', bg: '#0D1F0E', w: '#1A2F1B', text: '#1B3320' },
+                'red':     { pc: '#EF9A9A', ph: '#E57373', pl: '#3D1F1F', bg: '#1F0F0F', w: '#2F1A1A', text: '#4A0E0E' }
             };
             const activeColors = theme === 'dark' ? darkThemes[accent] : lightThemes[accent];
             if (activeColors) {
@@ -157,6 +157,17 @@
             </div>
         </div>
 
+        <!-- Permintaan pertemanan masuk -->
+        <div id="friend-requests-section" class="d-none">
+            <div class="sidebar-title">
+                Permintaan Pertemanan
+                <span id="friend-requests-count" class="requests-count">0</span>
+            </div>
+            <div id="friend-requests-list" class="friend-list request-list">
+                <!-- Request items populated dynamically -->
+            </div>
+        </div>
+
         <div class="sidebar-title">Daftar Teman</div>
         <div id="friend-list-container" class="friend-list">
             <div id="friends-loading-spinner" class="d-none">
@@ -246,6 +257,12 @@
         <!-- Chat Input Area -->
         <div id="chat-input-area" class="chat-input-area d-none">
             <div class="input-column">
+            <!-- Banner pengunci: permintaan pertemanan belum diterima -->
+            <div id="chat-lock-banner" class="chat-lock-banner d-none">
+                <span class="material-symbols-rounded">lock_person</span>
+                <span>Tunggu permintaan pertemanan diterima. Setelah itu kamu bisa mengirim pesan.</span>
+            </div>
+
             <!-- Reply Preview -->
             <div id="reply-preview-bar" class="reply-area d-none">
                 <div class="reply-preview-content">
@@ -332,7 +349,7 @@
         </button>
 
         <h3>Tambah Teman</h3>
-        <p class="modal-subtext">Cari teman berdasarkan username untuk mulai mengobrol.</p>
+        <p class="modal-subtext">Kirim permintaan pertemanan lewat username. Kamu bisa mengobrol setelah permintaan diterima.</p>
         <div class="add-friend-row">
             <input type="text" id="search-friend-input" placeholder="Username teman..." autocomplete="off">
             <button id="btn-add-friend" class="btn-add" aria-label="Tambahkan teman">

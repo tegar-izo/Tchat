@@ -81,6 +81,7 @@ export function handleLogout(state, uiCallbacks, chatCallbacks) {
         uiCallbacks.closeProfileModal(); // Tutup modal profil sebelum keluar
         chatCallbacks.stopChatListener(); // Matikan listener sebelum logout
         if (chatCallbacks.stopFriendPreviews) chatCallbacks.stopFriendPreviews(); // Matikan preview teman
+        if (chatCallbacks.stopFriendRequestListener) chatCallbacks.stopFriendRequestListener(); // Matikan listener permintaan
         await signOut(auth);
         
         // Reset state
@@ -88,9 +89,11 @@ export function handleLogout(state, uiCallbacks, chatCallbacks) {
         state.myUsername = '';
         state.myFullName = '';
         state.friends = [];
+        state.friendRequests = [];
         state.messages = [];
         state.activeFriendUid = null;
         state.activeFriendName = '';
+        state.activeFriendMutual = false;
         state.menuOpen = false;
         state.searchActive = false;
         state.searchQuery = '';
@@ -99,6 +102,8 @@ export function handleLogout(state, uiCallbacks, chatCallbacks) {
         uiCallbacks.setCurrentPage('auth');
         uiCallbacks.setAuthMode('login'); // Kembalikan ke mode login setelah keluar
         uiCallbacks.renderFriendList();
+        uiCallbacks.renderFriendRequests();
+        uiCallbacks.updateChatLockUI();
         uiCallbacks.renderMessages();
         uiCallbacks.closeAllMenus();
     });

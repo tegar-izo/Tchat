@@ -17,7 +17,12 @@ import {
 
 import { 
     loadFriendList, 
-    addFriend, 
+    sendFriendRequest, 
+    acceptFriendRequest, 
+    rejectFriendRequest, 
+    cancelFriendRequest, 
+    listenFriendRequests, 
+    stopFriendRequestListener, 
     selectFriend, 
     handleBack, 
     stopChatListener, 
@@ -49,8 +54,11 @@ const state = {
     // Friend list
     friends: [],
     loadingFriends: false,
+    friendRequests: [],
     activeFriendUid: null,
     activeFriendName: '',
+    // Chat hanya bisa dipakai setelah pertemanan disetujui dua arah
+    activeFriendMutual: false,
 
     // Messages
     messages: [],
@@ -255,6 +263,10 @@ const uiCallbacks = {
         document.getElementById('chat-input-text').value = '';
     },
 
+    setChatInputText(text) {
+        document.getElementById('chat-input-text').value = text || '';
+    },
+
     resetSearch() {
         state.searchActive = false;
         state.searchQuery = '';
@@ -328,7 +340,9 @@ const uiCallbacks = {
 
             const preview = document.createElement('span');
             preview.className = 'friend-preview';
-            preview.textContent = getFriendPreview(friend.lastMsg, state.myUid);
+            preview.textContent = friend.mutual
+                ? getFriendPreview(friend.lastMsg, state.myUid)
+                : 'Menunggu persetujuan pertemanan';
 
             bottom.appendChild(preview);
 
@@ -338,6 +352,21 @@ const uiCallbacks = {
             item.appendChild(avatar);
             item.appendChild(info);
 
+            // Kontak yang belum menerima permintaan bisa dibatalkan dari sini.
+            if (!friend.mutual) {
+                item.classList.add('pending');
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = 'friend-cancel-btn';
+                cancelBtn.title = 'Batalkan permintaan pertemanan';
+                cancelBtn.setAttribute('aria-label', 'Batalkan permintaan pertemanan');
+                cancelBtn.innerHTML = '<span class="material-symbols-rounded">person_remove</span>';
+                cancelBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cancelFriendRequest(state, friend.uid, uiCallbacks);
+                });
+                item.appendChild(cancelBtn);
+            }
+
             item.addEventListener('click', () => {
                 selectFriend(state, friend, uiCallbacks);
             });
@@ -346,13 +375,97 @@ const uiCallbacks = {
         });
     },
 
+    renderFriendRequests() {
+        const section = document.getElementById('friend-requests-section');
+        const list = document.getElementById('friend-requests-list');
+        const count = document.getElementById('friend-requests-count');
+        if (!section || !list) return;
+
+        list.innerHTML = '';
+        section.classList.toggle('d-none', state.friendRequests.length === 0);
+        if (count) count.textContent = state.friendRequests.length;
+
+        state.friendRequests.forEach(req => {
+            const item = document.createElement('div');
+            item.className = 'friend-item request-item';
+            item.dataset.uid = req.uid;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.style.backgroundColor = 'var(--pc)';
+            avatar.textContent = getInitials(req.nama_lengkap);
+
+            const info = document.createElement('div');
+            info.className = 'friend-info';
+
+            const name = document.createElement('span');
+            name.className = 'friend-name';
+            name.textContent = req.nama_lengkap;
+
+            const username = document.createElement('span');
+            username.className = 'friend-preview';
+            username.textContent = req.username ? `@${req.username}` : 'Ingin berteman denganmu';
+
+            info.appendChild(name);
+            info.appendChild(username);
+
+            const actions = document.createElement('div');
+            actions.className = 'request-actions';
+
+            const acceptBtn = document.createElement('button');
+            acceptBtn.className = 'request-btn accept';
+            acceptBtn.dataset.action = 'accept';
+            acceptBtn.title = 'Terima permintaan';
+            acceptBtn.setAttribute('aria-label', 'Terima permintaan pertemanan');
+            acceptBtn.innerHTML = '<span class="material-symbols-rounded">check</span>';
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.className = 'request-btn reject';
+            rejectBtn.dataset.action = 'reject';
+            rejectBtn.title = 'Hapus permintaan';
+            rejectBtn.setAttribute('aria-label', 'Hapus permintaan pertemanan');
+            rejectBtn.innerHTML = '<span class="material-symbols-rounded">close</span>';
+
+            actions.appendChild(acceptBtn);
+            actions.appendChild(rejectBtn);
+
+            item.appendChild(avatar);
+            item.appendChild(info);
+            item.appendChild(actions);
+            list.appendChild(item);
+        });
+    },
+
     updateFriendPreview(uid, lastMsg) {
         const item = document.querySelector(`.friend-item[data-uid="${uid}"]`);
         if (!item) return;
+        const friend = state.friends.find(f => f.uid === uid);
         const timeEl = item.querySelector('.friend-time');
         const previewEl = item.querySelector('.friend-preview');
         if (timeEl) timeEl.textContent = formatListTime(lastMsg ? lastMsg.waktu : null);
-        if (previewEl) previewEl.textContent = getFriendPreview(lastMsg, state.myUid);
+        if (previewEl) {
+            previewEl.textContent = (friend && !friend.mutual)
+                ? 'Menunggu persetujuan pertemanan'
+                : getFriendPreview(lastMsg, state.myUid);
+        }
+    },
+
+    // Menampilkan/menyembunyikan banner kunci chat pada kontak yang
+    // permintaan pertemanannya belum diterima.
+    updateChatLockUI() {
+        const locked = !!state.activeFriendUid && !state.activeFriendMutual;
+        const banner = document.getElementById('chat-lock-banner');
+        const input = document.getElementById('chat-input-text');
+        const sendBtn = document.getElementById('btn-send-message');
+
+        if (banner) banner.classList.toggle('d-none', !locked);
+        if (input) {
+            input.disabled = locked;
+            input.placeholder = locked
+                ? 'Menunggu persetujuan pertemanan...'
+                : 'Ketik pesan...';
+        }
+        if (sendBtn) sendBtn.disabled = locked;
     },
 
     async reloadFriendList() {
@@ -767,12 +880,26 @@ function initEventListeners() {
     // 5. Chat Page: Add Friend
     const triggerAddFriend = () => {
         const searchInput = document.getElementById('search-friend-input');
-        addFriend(state, searchInput.value, uiCallbacks);
+        sendFriendRequest(state, searchInput.value, uiCallbacks);
     };
     
     document.getElementById('btn-add-friend').addEventListener('click', triggerAddFriend);
     document.getElementById('search-friend-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') triggerAddFriend();
+    });
+
+    // Aksi pada daftar permintaan pertemanan (terima / hapus)
+    document.getElementById('friend-requests-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.request-btn');
+        if (!btn) return;
+        const item = btn.closest('.request-item');
+        if (!item) return;
+        const uid = item.dataset.uid;
+        if (btn.dataset.action === 'accept') {
+            acceptFriendRequest(state, uid, uiCallbacks);
+        } else {
+            rejectFriendRequest(state, uid, uiCallbacks);
+        }
     });
 
     // 6. Chat Page: Menus & Popups
@@ -1023,7 +1150,7 @@ function initEventListeners() {
 
     // Logout dipindah ke modal profil (modal baru ditutup setelah konfirmasi)
     document.getElementById('btn-logout-profile').addEventListener('click', () => {
-        handleLogout(state, uiCallbacks, { stopChatListener, stopFriendPreviews });
+        handleLogout(state, uiCallbacks, { stopChatListener, stopFriendPreviews, stopFriendRequestListener });
     });
 
     // 11. Click outside helper to close menus
@@ -1102,7 +1229,9 @@ function init() {
                     uiCallbacks.setCurrentPage('chat');
                     uiCallbacks.renderActiveFriendHeader();
                     uiCallbacks.updateChatLayoutView();
+                    uiCallbacks.updateChatLockUI();
                     await loadFriendList(state, uiCallbacks);
+                    listenFriendRequests(state, uiCallbacks);
                 } else {
                     uiCallbacks.setCurrentPage('auth');
                 }

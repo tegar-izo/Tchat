@@ -1,36 +1,49 @@
 :root {
-    /* Default Blue Accent */
-    --pc: #0061a4;
-    --ph: #2579be;
-    --pl: #d1e4ff;
+    /* --- Material 3 Expressive Palette --- */
+    /* Primary: expressive blue that adapts with tonal dimmer */
+    --pc: #1E88E5;
+    --ph: #90CAF9;
+    --pl: #BBDEFB;
     --sent-text: #ffffff;
 
-    /* Base Colors */
-    --bg: #f3edf7;
-    --w: #fffbfe;
+    /* Base M3 Expressive: light surface slightly cooler to make accent pop */
+    --bg: #E8EAF5;
+    --w: #F8F9FC;
 
-    /* Warna teks mengikuti aksen tema (dihitung otomatis dari --pc) */
-    --text: color-mix(in srgb, var(--pc) 30%, #17171c);
-    --text-dim: color-mix(in srgb, var(--text) 70%, transparent);
+    /* Teks: kombinasi aksen & kontras yang material-designed */
+    --text: color-mix(in srgb, var(--pc) 25%, #212121);
+    --text-dim: color-mix(in srgb, var(--text) 60%, transparent);
 
-    /* Radius */
-    --rd-l: 32px;
+    /* Radius ekspresif M3: rounded corners yang lebih besar untuk kartu,
+       pill (--rd-p) tetap 100px, sedangkan --rd-s untuk button kecil --rd-m untuk modul */
+    --rd-l: 36px;
     --rd-m: 24px;
-    --rd-s: 16px;
+    --rd-s: 18px;
     --rd-p: 100px;
 
-    --shd: 0 4px 12px rgba(0, 0, 0, 0.08);
+    /* Elevasi M3 Expressive: bayangan lebih dalam & lunak,
+       dengan dua lapis untuk efek "terbang" halus */
+    --shd: 0 2px 4px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.12);
     --f: "Quicksand", sans-serif;
 
     /* Blur Effects */
-    --blur-s: 8px;
-    --blur-m: 20px;
-    --blur-l: 30px;
-    --glass-blur: 0px;
+    --blur-s: 6px;
+    --blur-m: 16px;
+    --blur-l: 24px;
+    --glass-blur: 20px;
 }
 
 :root.dark {
-    /* Teks terang di tema gelap, tetap berwarna aksen */
-    --text: color-mix(in srgb, var(--pc) 25%, #f2f2f7);
-    --shd: 0 4px 24px rgba(0, 0, 0, 0.5);
+    /* Tema gelap M3 Expressive: surface lebih gelap, aksen tetap terang */
+    --text: color-mix(in srgb, var(--pc) 85%, #E0E0E0);
+    --text-dim: color-mix(in srgb, var(--text) 55%, transparent);
+
+    --shd: 0 4px 12px rgba(0,0,0,0.4), 0 16px 32px rgba(0,0,0,0.3);
+}
+
+/* --- Ekstra: warna interaktif fokus (M3 expressive focus ring) --- */
+:focus-visible {
+    outline: 2px solid var(--pc);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 40%, transparent);
 }

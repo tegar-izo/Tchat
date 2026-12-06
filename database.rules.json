@@ -12,8 +12,17 @@
         ".write": "auth != null && auth.uid === $uid",
         "daftar_teman": {
           "$friendUid": {
-            ".write": "auth != null && auth.uid === $friendUid && newData.val() === true"
+            ".write": "auth != null && auth.uid === $uid && (newData.val() === true || !newData.exists())"
           }
+        }
+      }
+    },
+    "permintaan_pertemanan": {
+      "$toUid": {
+        ".read": "auth != null && auth.uid === $toUid",
+        "$fromUid": {
+          ".write": "auth != null && (auth.uid === $fromUid || auth.uid === $toUid)",
+          ".validate": "!newData.exists() || (newData.hasChild('waktu') && newData.child('waktu').isString())"
         }
       }
     },
@@ -22,7 +31,7 @@
         ".read": "auth != null && ($roomId.beginsWith(auth.uid + '_') || $roomId.endsWith('_' + auth.uid))",
         ".write": "auth != null && ($roomId.beginsWith(auth.uid + '_') || $roomId.endsWith('_' + auth.uid))",
         "$msgId": {
-          ".validate": "(!data.exists() && newData.child('pengirimUid').val() === auth.uid && newData.child('teks').isString() && newData.child('teks').val().length > 0 && newData.child('teks').val().length <= 4000 && newData.child('waktu').isString() && (!newData.child('balasKe').exists() || newData.child('balasKe').isString())) || (data.exists() && data.child('pengirimUid').val() === newData.child('pengirimUid').val() && data.child('teks').val() === newData.child('teks').val() && data.child('waktu').val() === newData.child('waktu').val() && data.child('balasKe').val() === newData.child('balasKe').val() && (!newData.child('reaksi').exists() || newData.child('reaksi').isString()))"
+          ".validate": "(!data.exists() && newData.child('pengirimUid').val() === auth.uid && newData.child('teks').isString() && newData.child('teks').val().length > 0 && newData.child('teks').val().length <= 4000 && newData.child('waktu').isString() && (!newData.child('balasKe').exists() || (newData.child('balasKe/teks').isString() && newData.child('balasKe/teks').val().length > 0 && newData.child('balasKe/teks').val().length <= 4000 && newData.child('balasKe/pengirim').isString())) && newData.child('penerimaUid').isString() && newData.child('penerimaUid').val() !== auth.uid && ($roomId.beginsWith(auth.uid + '_' + newData.child('penerimaUid').val()) || $roomId.beginsWith(newData.child('penerimaUid').val() + '_' + auth.uid)) && root.child('users').child(auth.uid).child('daftar_teman').child(newData.child('penerimaUid').val()).exists() && root.child('users').child(newData.child('penerimaUid').val()).child('daftar_teman').child(auth.uid).exists()) || (data.exists() && data.child('pengirimUid').val() === newData.child('pengirimUid').val() && data.child('teks').val() === newData.child('teks').val() && data.child('waktu').val() === newData.child('waktu').val() && data.child('balasKe/teks').val() === newData.child('balasKe/teks').val() && data.child('balasKe/pengirim').val() === newData.child('balasKe/pengirim').val() && data.child('penerimaUid').val() === newData.child('penerimaUid').val() && (!newData.child('reaksi').exists() || newData.child('reaksi').isString()))"
         }
       }
     }

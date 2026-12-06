@@ -1,10 +1,11 @@
 import { db } from "./firebase-config.js";
 import { 
-    ref, set, get, push, off, onValue, query, orderByKey, limitToLast 
+    ref, set, get, push, off, onValue, update, query, orderByKey, limitToLast 
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 let activeChatRef = null;
 let friendPreviewRefs = [];
+let friendRequestRef = null;
 
 export function stopChatListener() {
     if (activeChatRef) {
@@ -17,6 +18,43 @@ export function stopChatListener() {
 export function stopFriendPreviews() {
     friendPreviewRefs.forEach(p => p.off());
     friendPreviewRefs = [];
+}
+
+export function stopFriendRequestListener() {
+    if (friendRequestRef) {
+        off(friendRequestRef);
+        friendRequestRef = null;
+    }
+}
+
+// Mendengarkan inbox permintaan pertemanan milik user yang sedang login.
+// Firebase rules membatasi pembacaan node ini hanya untuk pemiliknya.
+export function listenFriendRequests(state, uiCallbacks) {
+    stopFriendRequestListener();
+    friendRequestRef = ref(db, `permintaan_pertemanan/${state.myUid}`);
+    onValue(friendRequestRef, async (snap) => {
+        const uids = snap.exists() ? Object.keys(snap.val()) : [];
+        const requests = [];
+        for (const uid of uids) {
+            const profileSnap = await get(ref(db, 'users/' + uid));
+            const profile = profileSnap.exists() ? profileSnap.val() : null;
+            requests.push({
+                uid,
+                nama_lengkap: (profile && profile.nama_lengkap) || 'Pengguna tidak dikenal',
+                username: (profile && profile.username) || ''
+            });
+        }
+        state.friendRequests = requests;
+        uiCallbacks.renderFriendRequests();
+    }, (error) => {
+        // Terjadi bila aturan database di server belum memuat node ini.
+        console.error(
+            'Permintaan pertemanan tidak dapat dimuat (' + error.code + '). '
+            + 'Jalankan "firebase deploy --only database" agar inbox permintaan bisa dibaca.'
+        );
+        state.friendRequests = [];
+        uiCallbacks.renderFriendRequests();
+    });
 }
 
 // Menjaga preview pesan terakhir setiap teman tetap hidup di daftar teman
@@ -40,11 +78,44 @@ function startFriendPreviews(state, uiCallbacks) {
             uiCallbacks.updateFriendPreview(friend.uid, null);
         });
         friendPreviewRefs.push({ off: () => off(q) });
+
+        // Pantau apakah lawan sudah menambahkan kita balik. Selama belum,
+        // chat tetap terkunci dan pesan tidak boleh dikirim.
+        const mutualRef = ref(db, `users/${friend.uid}/daftar_teman/${state.myUid}`);
+        onValue(mutualRef, async (snap) => {
+            const mutual = snap.exists();
+            if (friend.mutual === mutual) return;
+            friend.mutual = mutual;
+            // Daftar dimuat ulang supaya listener preview pesan ikut hidup
+            // (sebelumnya bisa gagal karena belum punya akses ke room).
+            await loadFriendList(state, uiCallbacks);
+        });
+        friendPreviewRefs.push({ off: () => off(mutualRef) });
     });
 }
 
+async function isMutualFriend(myUid, otherUid) {
+    const [mine, theirs] = await Promise.all([
+        get(ref(db, `users/${myUid}/daftar_teman/${otherUid}`)),
+        get(ref(db, `users/${otherUid}/daftar_teman/${myUid}`))
+    ]);
+    return mine.exists() && theirs.exists();
+}
+
+
 function getRoomId(uidA, uidB) {
     return uidA < uidB ? `${uidA}_${uidB}` : `${uidB}_${uidA}`;
+}
+
+// Penolakan permission biasanya bukan bug aplikasi, melainkan aturan database
+// di server yang masih versi lama. Terjemahkan agar bisa langsung ditindak.
+function errorMessage(error, aksi) {
+    if (error && error.code === 'PERMISSION_DENIED') {
+        return `${aksi} ditolak server (permission denied). Aturan database Firebase `
+            + `kemungkinan belum diperbarui: jalankan "firebase deploy --only database" `
+            + `lalu coba lagi.`;
+    }
+    return `${aksi} gagal: ${error && error.message ? error.message : 'kesalahan tidak diketahui'}`;
 }
 
 export async function loadFriendList(state, uiCallbacks) {
@@ -61,8 +132,16 @@ export async function loadFriendList(state, uiCallbacks) {
         const friendsUids = Object.keys(snapshot.val());
         const tempFriends = [];
         for (let fUid of friendsUids) {
-            const userSnapshot = await get(ref(db, 'users/' + fUid));
-            if (userSnapshot.exists()) tempFriends.push(userSnapshot.val());
+            const [userSnapshot, mutualSnapshot] = await Promise.all([
+                get(ref(db, 'users/' + fUid)),
+                get(ref(db, `users/${fUid}/daftar_teman/${state.myUid}`))
+            ]);
+            // Profil yang hilang tetap ditampilkan supaya chat lama tidak lenyap.
+            const profile = userSnapshot.exists()
+                ? userSnapshot.val()
+                : { uid: fUid, nama_lengkap: 'Pengguna tidak dikenal', username: '' };
+            profile.mutual = mutualSnapshot.exists();
+            tempFriends.push(profile);
         }
         state.friends = tempFriends;
         uiCallbacks.renderFriendList();
@@ -75,7 +154,9 @@ export async function loadFriendList(state, uiCallbacks) {
     }
 }
 
-export async function addFriend(state, searchUsername, uiCallbacks) {
+// Mengirim permintaan pertemanan. Kontak baru masuk ke daftar kita dengan
+// status "menunggu", dan pesan baru bisa dikirim setelah permintaan diterima.
+export async function sendFriendRequest(state, searchUsername, uiCallbacks) {
     const target = searchUsername.trim().toLowerCase();
     if (!target) return;
     if (target === state.myUsername) {
@@ -90,21 +171,95 @@ export async function addFriend(state, searchUsername, uiCallbacks) {
             return;
         }
         const targetUid = snapshot.val().uid;
-        await set(ref(db, `users/${state.myUid}/daftar_teman/${targetUid}`), true);
-        await set(ref(db, `users/${targetUid}/daftar_teman/${state.myUid}`), true);
-        
+
+        if (await isMutualFriend(state.myUid, targetUid)) {
+            uiCallbacks.clearAddFriendInput();
+            uiCallbacks.closeAddFriendModal();
+            uiCallbacks.showToast('Kalian sudah berteman.');
+            return;
+        }
+
+        // Bila dia sudah lebih dulu mengirim permintaan, langsung terima saja.
+        const incomingSnap = await get(ref(db, `permintaan_pertemanan/${state.myUid}/${targetUid}`));
+        if (incomingSnap.exists()) {
+            await acceptFriendRequest(state, targetUid, uiCallbacks);
+            uiCallbacks.clearAddFriendInput();
+            uiCallbacks.closeAddFriendModal();
+            return;
+        }
+
+        const updates = {};
+        updates[`users/${state.myUid}/daftar_teman/${targetUid}`] = true;
+        updates[`permintaan_pertemanan/${targetUid}/${state.myUid}`] = {
+            waktu: new Date().toISOString()
+        };
+        await update(ref(db), updates);
+
         uiCallbacks.clearAddFriendInput();
-        uiCallbacks.closeAddFriendModal(); // Tutup modal agar teman baru langsung terlihat
+        uiCallbacks.closeAddFriendModal();
         await loadFriendList(state, uiCallbacks);
-        uiCallbacks.showToast('Teman telah ditambahkan.');
-    } catch (e) { 
-        uiCallbacks.showModal('Error', e.message);
+        uiCallbacks.showToast('Permintaan pertemanan terkirim.');
+    } catch (e) {
+        console.error("Gagal mengirim permintaan pertemanan:", e);
+        uiCallbacks.showModal('Error', errorMessage(e, 'Permintaan pertemanan'));
+    }
+}
+
+export async function acceptFriendRequest(state, fromUid, uiCallbacks) {
+    try {
+        const updates = {};
+        updates[`users/${state.myUid}/daftar_teman/${fromUid}`] = true;
+        // Hapus dari inbox sendiri, sekaligus bersihkan permintaan balik bila ada.
+        updates[`permintaan_pertemanan/${state.myUid}/${fromUid}`] = null;
+        updates[`permintaan_pertemanan/${fromUid}/${state.myUid}`] = null;
+        await update(ref(db), updates);
+
+        await loadFriendList(state, uiCallbacks);
+        uiCallbacks.showToast('Permintaan pertemanan diterima.');
+    } catch (e) {
+        console.error("Gagal menerima permintaan:", e);
+        uiCallbacks.showModal('Error', errorMessage(e, 'Menerima permintaan'));
+    }
+}
+
+export async function rejectFriendRequest(state, fromUid, uiCallbacks) {
+    try {
+        await set(ref(db, `permintaan_pertemanan/${state.myUid}/${fromUid}`), null);
+        uiCallbacks.showToast('Permintaan pertemanan dihapus.');
+    } catch (e) {
+        console.error("Gagal menghapus permintaan:", e);
+        uiCallbacks.showModal('Error', errorMessage(e, 'Menghapus permintaan'));
+    }
+}
+
+// Membatalkan permintaan yang kita kirim (sebelum diterima lawan).
+export async function cancelFriendRequest(state, friendUid, uiCallbacks) {
+    try {
+        const updates = {};
+        updates[`users/${state.myUid}/daftar_teman/${friendUid}`] = null;
+        updates[`permintaan_pertemanan/${friendUid}/${state.myUid}`] = null;
+        await update(ref(db), updates);
+
+        if (state.activeFriendUid === friendUid) {
+            stopChatListener();
+            state.activeFriendUid = null;
+            state.activeFriendName = '';
+            state.messages = [];
+            uiCallbacks.renderActiveFriendHeader();
+            uiCallbacks.renderMessages();
+        }
+        await loadFriendList(state, uiCallbacks);
+        uiCallbacks.showToast('Permintaan pertemanan dibatalkan.');
+    } catch (e) {
+        console.error("Gagal membatalkan permintaan:", e);
+        uiCallbacks.showModal('Error', errorMessage(e, 'Membatalkan permintaan'));
     }
 }
 
 export function selectFriend(state, friend, uiCallbacks) {
     state.activeFriendUid = friend.uid;
     state.activeFriendName = friend.nama_lengkap;
+    state.activeFriendMutual = !!friend.mutual;
 
     // Sidebar -> chat selalu pindah halaman (pushState) karena kedua area
     // adalah halaman terpisah penuh layar di semua ukuran layar.
@@ -114,6 +269,7 @@ export function selectFriend(state, friend, uiCallbacks) {
     }
     uiCallbacks.updateChatLayoutView();
     uiCallbacks.renderActiveFriendHeader();
+    uiCallbacks.updateChatLockUI();
     uiCallbacks.resetSearch();
 
     bukaRoomChat(state, friend.uid, uiCallbacks);
@@ -171,9 +327,17 @@ export function bukaRoomChat(state, friendUid, uiCallbacks) {
 export function sendMessage(state, chatInputText, uiCallbacks) {
     const text = chatInputText.trim();
     if (!text || !activeChatRef) return;
+
+    // Pesan hanya boleh dikirim setelah permintaan pertemanan diterima.
+    // Rules juga menolak tulisan ini, jadi cek di sini hanya untuk UX.
+    if (!state.activeFriendMutual) {
+        uiCallbacks.showToast('Tunggu permintaan pertemanan disetujui dulu ya.');
+        return;
+    }
     
     const msgData = {
         pengirimUid: state.myUid,
+        penerimaUid: state.activeFriendUid,
         teks: text,
         waktu: new Date().toISOString()
     };
@@ -184,9 +348,24 @@ export function sendMessage(state, chatInputText, uiCallbacks) {
         uiCallbacks.updateReplyPreview();
     }
 
-    push(activeChatRef, msgData);
+    // Firebase sempat menampilkan pesan secara lokal lalu membatalkannya bila
+    // server menolak (rules). Tangani penolakan itu agar tidak senyap.
+    push(activeChatRef, msgData)
+        .then(() => {
+            uiCallbacks.scrollToBottom();
+        })
+        .catch((error) => {
+            console.error("Gagal mengirim pesan:", error);
+            uiCallbacks.setChatInputText(text); // kembalikan teks agar tidak hilang
+            const denied = error && error.code === 'PERMISSION_DENIED';
+            uiCallbacks.showModal(
+                'Pesan Gagal Terkirim',
+                denied
+                    ? 'Server menolak pesan ini. Pastikan permintaan pertemanan sudah diterima kedua pihak, lalu coba lagi.'
+                    : 'Pesan tidak terkirim: ' + (error && error.message ? error.message : 'kesalahan tidak diketahui')
+            );
+        });
     uiCallbacks.clearChatInput();
-    uiCallbacks.scrollToBottom();
 }
 
 export async function clearChat(state, uiCallbacks) {

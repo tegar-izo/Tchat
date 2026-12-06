@@ -1475,3 +1475,254 @@ button:disabled {
 .btn-inline-edit .spinner {
     margin: 0 auto;
 }
+
+/* ==========================================================================
+   6. RESPONSIVE LAYOUT — DESKTOP, TABLET, MOBILE
+   Add only essential responsive rules, no aggressive transforms
+   ========================================================================== */
+
+/* Tablet/desktop: sidebar becomes fixed column, chat takes rest */
+@media (min-width: 768px) {
+    .chat-body {
+        flex-direction: row;
+        overflow: hidden;
+    }
+
+    .sidebar {
+        display: flex !important;
+        width: 300px;
+        flex-shrink: 0;
+        height: 100dvh;
+        border-right: 1px solid color-mix(in srgb, var(--text-dim) 15%, transparent);
+    }
+
+    .chat-area {
+        display: flex !important;
+        flex: 1;
+        width: auto;
+        height: 100dvh;
+        position: relative;
+    }
+
+    /* Back button visible on desktop */
+    .back-btn {
+        display: flex;
+    }
+
+    /* Sidebar menu positioned absolutely below profile */
+    #sidebar-menu {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        left: auto;
+        width: 280px;
+    }
+
+    /* Chat header menu positioning */
+    #chat-header-menu {
+        position: absolute;
+        top: 70px;
+        right: 10px;
+        left: auto;
+        width: 220px;
+    }
+}
+
+/* Minimal desktop spacing (1024px+) */
+@media (min-width: 1024px) {
+    .sidebar { width: 340px; }
+    .chat-messages { padding: 110px 32px 100px 32px; gap: 18px; }
+    .message { max-width: 70%; padding: 16px 22px; border-radius: 24px; }
+    .chat-header { padding: 16px 20px; gap: 16px; }
+    .chat-input-area { padding: 16px 20px; }
+    .chat-input-area input { padding: 16px 24px; font-size: 1rem; }
+    .btn-send-icon { width: 52px; height: 52px; }
+    .modal-box { max-width: 460px; padding: 32px; }
+    .toast { max-width: 480px; }
+}
+
+/* Minimal mobile safeguards - avoid zoom on interact */
+@media (max-width: 767px) {
+    /* Prevent iOS address bar resize jump on toggling */
+    body { width: 100%; max-width: 100%; }
+    
+    /* Ensure inputs don't trigger iOS font-size zoom */
+    .chat-input-area input,
+    .auth-container input,
+    .modal-box input {
+        font-size: 16px;
+        -webkit-text-size-adjust: 100%;
+    }
+    
+    /* Stable height - no overflow hiding that causes jumps */
+    .sidebar,
+    .chat-area { overflow: visible; }
+}
+
+/* ==========================================================================
+   7. MINIMAL AESTHETIC ENHANCEMENTS (no transform/scale on click)
+   Only colors, shadows, radii - no properties that cause mobile zoom
+   ========================================================================== */
+
+/* Better focus ring for accessibility (no zoom issue) */
+:focus-visible {
+    outline: 2px solid var(--pc);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc) 40%, transparent);
+}
+
+/* Subtle shadow improvements - no transform */
+.user-profile {
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--pc) 35%, transparent);
+    transition: box-shadow 0.2s ease;
+}
+
+.user-profile:hover {
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--pc) 40%, transparent);
+}
+
+/* Minimal button hover - no scale that causes zoom */
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-add:hover,
+.btn-send-icon:hover:not(:disabled) {
+    /* Only color change, NO transform */
+    background: var(--ph);
+}
+
+/* Better scrollbar - stable, no animated height changes */
+.friend-list::-webkit-scrollbar,
+.chat-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+.friend-list::-webkit-scrollbar-thumb,
+.chat-messages::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text-dim) 30%, transparent);
+    border-radius: 3px;
+}
+
+/* Empty state styling */
+.empty-state { padding: 40px 20px; text-align: center; }
+.empty-state .material-symbols-rounded { font-size: 3rem; opacity: 0.5; margin-bottom: 12px; }
+.empty-state h3 { margin: 0 0 4px; font-size: 1.2rem; font-weight: 700; color: var(--text); }
+.empty-state p { margin: 0; font-size: 0.9rem; color: var(--text-dim); }
+
+/* Message basic styling */
+.message { padding: 12px 16px; border-radius: 20px; font-weight: 500; line-height: 1.4; }
+.message.sent { background: var(--pc); color: #fff; border-radius: 20px 20px 4px 20px; }
+.message.received { background: var(--w); color: var(--text); border-radius: 20px 20px 20px 4px; }
+
+/* Chat input basic */
+.chat-input-area input { padding: 12px 16px; border-radius: 20px; background: var(--w); }
+.chat-input-area input:focus { outline: none; border-color: var(--pc); }
+
+/* Sidebar title */
+.sidebar-title { padding: 14px 16px; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
+
+/* Friend list basic */
+.friend-list { padding: 10px; gap: 6px; }
+.friend-item { padding: 10px 12px; gap: 10px; border-radius: 20px; background: var(--pl); cursor: pointer; }
+.friend-item:hover { background: color-mix(in srgb, var(--pc) 10%, var(--pl)); }
+.friend-item.active { background: var(--pc); color: #fff; }
+
+/* Request section */
+#friend-requests-section { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--text-dim) 25%, transparent); }
+.requests-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 100px; background: var(--pc); color: #fff; font-size: 0.65rem; margin-left: 4px; }
+
+/* Chat lock banner */
+.chat-lock-banner { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--w) 80%, transparent); border-radius: 14px; color: var(--text-dim); font-size: 0.8rem; }
+
+/* Reply preview */
+.reply-area { padding: 10px 12px; background: color-mix(in srgb, var(--w) 70%, transparent); border-radius: 14px; border-left: 3px solid var(--pc); margin-bottom: 6px; }
+#reply-preview-text { font-size: 0.8rem; margin: 0; color: var(--text); opacity: 0.8; }
+
+/* Toast */
+.toast { padding: 12px 18px; border-radius: 18px; font-size: 0.85rem; backdrop-filter: blur(10px); }
+
+/* Profile modal */
+.profile-modal-box { box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 28px; }
+.profile-header { padding: 40px 20px 30px; border-radius: 28px 28px 0 0; }
+.profile-modal-avatar { width: 96px; height: 96px; font-size: 2rem; border-radius: 50%; margin: 0 auto 12px; }
+
+/* Auth container */
+.auth-container { padding: 32px 24px; border-radius: 28px; max-width: 380px; }
+.auth-container h2 { font-size: 1.6rem; color: var(--pc); }
+.auth-container input { padding: 14px 18px; border-radius: 18px; font-size: 1rem; }
+.auth-container button { padding: 14px; border-radius: 18px; font-size: 1rem; }
+
+/* Dropdown list */
+.dropdown-list { padding: 8px; border-radius: 16px; backdrop-filter: blur(10px); }
+.dropdown-item { padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; }
+
+/* Menu items */
+.menu-item { padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; cursor: pointer; }
+.menu-item:hover { background: color-mix(in srgb, var(--pc) 8%, transparent); }
+
+/* Color dots */
+.color-dot { width: 12px; height: 12px; border-radius: 12px; }
+
+/* Accent dropdown */
+.accent-dots { gap: 8px; padding: 8px; }
+.btn-change-accent { width: 26px; height: 26px; border-radius: 8px; }
+
+/* Better chat header */
+.chat-header { padding: 10px 12px; background: linear-gradient(to bottom, color-mix(in srgb, var(--pl) 50%, transparent), transparent); backdrop-filter: blur(5px); }
+
+/* Better chat messages */
+.chat-messages { padding: 90px 16px 80px 16px; gap: 12px; overflow-y: auto; }
+
+/* Better back button */
+.back-btn { width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 15%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 25%, transparent); }
+
+/* Better header icon button */
+.header-icon-btn { width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 15%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 25%, transparent); }
+
+/* Better search bar */
+.search-bar-header { padding: 4px 6px; border-radius: 20px; background: color-mix(in srgb, var(--w) 80%, transparent); }
+.search-bar-header input { padding: 10px 12px; border-radius: 20px; font-size: 0.9rem; }
+
+/* Better modal close */
+.modal-close-btn { width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 12%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 20%, transparent); }
+
+/* Profile field */
+.profile-field { margin-bottom: 20px; }
+.profile-field-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin: 0 0 6px 4px; }
+
+/* Inline edit */
+.btn-inline-edit,
+.btn-cancel-edit { width: 40px; height: 40px; border-radius: 50%; font-size: 0.8rem; }
+
+/* Logout button */
+.btn-logout-modal { padding: 12px; border-radius: 16px; font-size: 0.85rem; }
+
+/* Add friend */
+.btn-add { width: 44px; height: 44px; border-radius: 50%; font-size: 1rem; }
+.btn-add:active { transform: scale(0.95); } /* Only on active, not hover */
+
+/* Reply cancel */
+#btn-cancel-reply { width: 28px; height: 28px; border-radius: 50%; }
+
+/* Better chat empty state */
+#chat-empty-state .material-symbols-rounded { font-size: 4rem; opacity: 0.3; color: var(--pc); margin-bottom: 12px; }
+#chat-empty-state h3 { margin: 0 0 6px; font-size: 1.3rem; color: var(--pc); }
+#chat-empty-state p { font-size: 0.95rem; color: var(--text-dim); }
+
+/* Friend cancel button */
+.friend-cancel-btn { width: 32px; height: 32px; border-radius: 50%; }
+
+/* Better message time */
+.msg-time { font-size: 0.65rem; font-weight: 700; opacity: 0.6; margin-top: 4px; }
+
+/* Better reaction tag */
+.reaction-tag { font-size: 1rem; padding: 2px 8px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+
+/* Better floating menu */
+.floating-menu { padding: 6px; border-radius: 16px; backdrop-filter: blur(10px); }
+
+/* Better menu divider */
+.menu-divider { margin: 6px 0; }
+
+/* Better menu section title */
+.menu-section-title { padding: 6px 12px; font-size: 0.6rem; }
+
