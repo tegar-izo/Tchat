@@ -33,6 +33,11 @@ function startFriendPreviews(state, uiCallbacks) {
             });
             friend.lastMsg = lastMsg;
             uiCallbacks.updateFriendPreview(friend.uid, lastMsg);
+        }, (error) => {
+            // Preview hanyalah pelengkap: jangan sampai error permission
+            // menggagalkan seluruh daftar teman.
+            console.warn(`Preview ${roomId} tidak dapat dimuat:`, error.code);
+            uiCallbacks.updateFriendPreview(friend.uid, null);
         });
         friendPreviewRefs.push({ off: () => off(q) });
     });
@@ -141,8 +146,10 @@ export function bukaRoomChat(state, friendUid, uiCallbacks) {
             const temp = [];
             Object.keys(data).forEach(key => {
                 const msg = data[key];
-                msg.id = key || Math.random().toString(36).substr(2, 9);
-                temp.push(msg);
+                // Lewati node yang bukan pesan (mis. sisa data lama seperti
+                // 'peserta'/'pesan') agar tidak muncul bubble kosong.
+                if (!msg || typeof msg !== 'object' || typeof msg.teks !== 'string') return;
+                temp.push({ ...msg, id: key });
             });
             state.messages = temp;
         } else {

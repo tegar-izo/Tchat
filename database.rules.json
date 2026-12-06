@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "usernames": {
+      "$username": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('uid').val() === auth.uid"
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        "daftar_teman": {
+          "$friendUid": {
+            ".write": "auth != null && auth.uid === $friendUid && newData.val() === true"
+          }
+        }
+      }
+    },
+    "pesan_pribadi": {
+      "$roomId": {
+        ".read": "auth != null && ($roomId.beginsWith(auth.uid + '_') || $roomId.endsWith('_' + auth.uid))",
+        ".write": "auth != null && ($roomId.beginsWith(auth.uid + '_') || $roomId.endsWith('_' + auth.uid))",
+        "$msgId": {
+          ".validate": "(!data.exists() && newData.child('pengirimUid').val() === auth.uid && newData.child('teks').isString() && newData.child('teks').val().length > 0 && newData.child('teks').val().length <= 4000 && newData.child('waktu').isString() && (!newData.child('balasKe').exists() || newData.child('balasKe').isString())) || (data.exists() && data.child('pengirimUid').val() === newData.child('pengirimUid').val() && data.child('teks').val() === newData.child('teks').val() && data.child('waktu').val() === newData.child('waktu').val() && data.child('balasKe').val() === newData.child('balasKe').val() && (!newData.child('reaksi').exists() || newData.child('reaksi').isString()))"
+        }
+      }
+    }
+  }
+}
